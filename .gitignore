@@ -68,3 +68,85 @@ infrastructure/
 **/cloudflare-worker/
 **/wrangler.*
 **/*.map
+
+# ============================================================
+# GR Studios AI LLC
+# Local Development and Production Deployment Exclusions
+# ============================================================
+
+# Local-only files
+_local-only/
+_unassigned/
+.local/
+.local-only/
+backups/
+archives/
+credentials/
+
+# Environment variables and confidential configurations
+.env
+.env.*
+!.env.example
+!.env.template
+
+# Private credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.keystore
+*.jks
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+local.properties
+
+# Dependencies and package caches
+node_modules/
+.npm/
+.npm-cache/
+.pnpm-store/
+.yarn/cache/
+
+# Generated production output
+dist/
+build/
+out/
+.output/
+.vite/
+.cache/
+coverage/
+
+# Temporary deployment directories
+.deploy/
+.deployment/
+.deploy-temp/
+gh-pages/
+website-deployment/
+
+# Local development settings
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Temporary files and logs
+*.log
+*.tmp
+*.temp
+*.bak
+*.old
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# ============================================================
+# Production website files are published separately from the
+# local development environment to the website branch.
+# ============================================================
+
