@@ -1,0 +1,14 @@
+﻿blank_issues_enabled: false
+
+contact_links:
+  - name: Community Discussions
+    url: https://github.com/GRStudiosAI/gr-studios-ai-main/discussions
+    about: Ask questions and discuss project improvements.
+
+  - name: Private Security Reporting
+    url: https://github.com/GRStudiosAI/gr-studios-ai-main/security/advisories/new
+    about: Privately report potential security vulnerabilities.
+
+  - name: Repository Support
+    url: https://github.com/GRStudiosAI/gr-studios-ai-main/blob/main/documents/SUPPORT.md
+    about: Review official repository support guidelines.
