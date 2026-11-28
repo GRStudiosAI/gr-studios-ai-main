@@ -3,30 +3,50 @@ COPYRIGHT AND INTELLECTUAL PROPERTY NOTICE
 
 Copyright (c) 2026 GR Studios AI LLC.
 
-COMPANY IDENTITY
+COMPANY INFORMATION
 
 Company: GR Studios AI LLC
-Full Name: Gotham Repacks Studios Above Integrity LLC
 Slogan: Where Imagination Meets Intelligence.
+GitHub Organization: https://github.com/GRStudiosAI
 
-SOURCE CODE
+SOFTWARE LICENSING
 
-Public software source code in this repository is licensed
-under the MIT License.
+The public software source code and associated software documentation
+contained within this repository are licensed under the MIT License.
 
-BRANDING AND INTELLECTUAL PROPERTY
+Permission to use, modify, distribute, and reproduce the licensed
+software is granted in accordance with the terms of the LICENSE file.
 
-The MIT License does not grant trademark rights or permission
-to impersonate GR Studios AI LLC or imply its endorsement.
+COMPANY BRANDING
 
-All rights in company trademarks, logos, brand identities
-and proprietary assets are reserved, except where separately
-licensed.
+The MIT License does not grant rights to use company trademarks,
+logos, brand identities, or separately identified proprietary assets.
+
+All rights in these excluded materials are reserved by their
+respective rights holders unless separately licensed.
+
+No person or organization may falsely represent an affiliation,
+partnership, endorsement, or official relationship with
+GR Studios AI LLC.
 
 PRIVATE INFRASTRUCTURE
 
 Private backend implementations, confidential configurations,
-credentials and internal business infrastructure are outside
-the scope of this public source code license.
+internal business infrastructure, credentials, authentication
+secrets, and unpublished proprietary materials are outside the
+scope of this public repository's software license.
 
-All applicable third-party licenses remain in effect.
+THIRD-PARTY MATERIALS
+
+Third-party software, libraries, assets, and dependencies remain
+subject to their respective licenses and copyright notices.
+
+COPYRIGHT OWNERSHIP
+
+Copyright (c) 2026 GR Studios AI LLC.
+
+All rights not expressly granted under the applicable licenses
+are reserved.
+
+GR Studios AI LLC
+Where Imagination Meets Intelligence.

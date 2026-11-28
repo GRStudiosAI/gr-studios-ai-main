@@ -1,66 +1,88 @@
-﻿# GR Studios AI LLC — Main Website
+﻿# GR Studios AI LLC — Official Main Website
 
 **Where Imagination Meets Intelligence.**
 
-## About
+## About GR Studios AI LLC
+
+GR Studios AI LLC is an independent company focused on software development, technology, digital platforms, creative innovation, and modern digital experiences.
+
+Our mission is to develop reliable, innovative, accessible, and secure software solutions while maintaining high standards of quality, integrity, and professionalism.
+
+## About This Repository
 
 This repository contains the official main introduction website for GR Studios AI LLC.
 
-GR Studios AI LLC is an independent company focused on software development, digital experiences, technology, creative innovation and platform development.
+The website provides visitors with an introduction to the company, its services, projects, platforms, and digital ecosystem.
 
-The full company name is Gotham Repacks Studios Above Integrity LLC.
-
-The letters AI stand for Above Integrity, not Artificial Intelligence.
-
-## Website Architecture
+## Website Technologies
 
 - React
 - TypeScript
 - Vite
-- Static website hosting
+- HTML5
+- CSS3
+- Responsive web design
 - GitHub Pages
-- Responsive website design
 
 ## Project Structure
 
-- `website/` - Main website source code
+- `website/` - Website source code and public assets
 - `apps/` - Reserved application directory
 - `documentation/` - Project documentation
 - `packages/` - Shared packages and components
 - `scripts/` - Development and validation scripts
 
-## Infrastructure
+## Website Infrastructure
 
-This website is designed to operate as a standalone static website without requiring a dedicated backend API, authentication system or Cloudflare Workers.
+The main introduction website is intended to operate as an independent static website.
+
+- No dedicated backend API required
+- No user authentication required
+- No dedicated database required
+- No Cloudflare Workers
+- GitHub Pages hosting
+- Cloudflare DNS management
 
 ## Local Development
 
-Install dependencies:
+Install project dependencies:
 
     npm ci
 
-Build the website:
+Build the production website:
 
     npm run build
 
-## Source Code
+## Security and Privacy
 
-The public source code is available under the MIT License.
+Private backend implementations, credentials, authentication secrets, confidential configurations, and internal company infrastructure are not intended for inclusion in this public repository.
 
-Private infrastructure, credentials, confidential business information and proprietary backend implementations are not included in the scope of this public repository.
+## Contributions
 
-## Company
+Contributions, bug reports, suggestions, and improvements are welcome.
 
-- Company: GR Studios AI LLC
-- GitHub Organization: https://github.com/GRStudiosAI
-- Slogan: Where Imagination Meets Intelligence.
+All contributions must respect the project's licensing requirements, security standards, and intellectual property rights.
 
-## License
+## Open Source License
 
-This project is licensed under the MIT License. See the LICENSE file for details.
+The software source code and associated software documentation are licensed under the MIT License.
+
+See the [LICENSE](LICENSE) file for complete licensing terms.
+
+Company trademarks, logos, brand identities, and separately identified proprietary assets are excluded from the software license.
 
 ## Copyright
 
 Copyright (c) 2026 GR Studios AI LLC.
 
-Company names, trademarks, logos and brand identities are not licensed for reuse under the MIT License.
+See the [COPYRIGHT](COPYRIGHT) file for additional information regarding intellectual property and branding.
+
+## Official GitHub Organization
+
+https://github.com/GRStudiosAI
+
+---
+
+**GR Studios AI LLC**
+
+Where Imagination Meets Intelligence.
