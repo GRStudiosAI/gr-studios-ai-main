@@ -1,4 +1,0 @@
-Contact: mailto:grstudiosai@grstudios.shop
-Expires: 2027-10-19T23:59:59Z
-Preferred-Languages: en
-Canonical: https://grstudios.shop/.well-known/security.txt

@@ -150,3 +150,6 @@ Desktop.ini
 # local development environment to the website branch.
 # ============================================================
 
+
+# Website is published independently
+/website/
