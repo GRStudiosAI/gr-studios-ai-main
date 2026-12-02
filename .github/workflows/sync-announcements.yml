@@ -322,18 +322,39 @@ jobs:
             "https://grstudios.shop/announcements/wiki-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
             2>/dev/null || true)
 
-          if ! gh release view main-website-build \
-            --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "Compiled website archive is not available."
-            echo "Run the Main website deployment first."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-
           EXPECTED_SOURCE=$(git ls-tree -r HEAD |
             awk -F '\t' '$2 !~ /^public\/announcements\//' |
             sha256sum |
             awk '{print $1}')
+
+          [[ "$EXPECTED_SOURCE" =~ ^[a-f0-9]{64}$ ]]
+
+          TAG="main-website-build-$EXPECTED_SOURCE"
+
+          if ! RELEASE=$(gh release view "$TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --json assets,isDraft 2>/dev/null); then
+
+            echo "Matching compiled website archive is not available."
+            echo "Run the Main website deployment first."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+
+          fi
+
+          if ! jq -e '
+            .isDraft == false and
+            any(.assets[]; .name == "main-website.tar.gz" and .size > 0) and
+            any(.assets[]; .name == "main-website.sha256" and .size > 0)
+          ' <<< "$RELEASE" >/dev/null; then
+
+            echo "Compiled website release is incomplete."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+
+          fi
+
+          echo "COMPILED_RELEASE_TAG=$TAG" >> "$GITHUB_ENV"
 
           LIVE_SOURCE=$(curl \
             --fail \
@@ -367,7 +388,9 @@ jobs:
 
           mkdir -p "$STORAGE"
 
-          gh release download main-website-build \
+          test -n "${COMPILED_RELEASE_TAG:-}"
+
+          gh release download "$COMPILED_RELEASE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
             --pattern main-website.tar.gz \
             --pattern main-website.sha256 \

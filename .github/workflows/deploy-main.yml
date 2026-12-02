@@ -127,7 +127,7 @@ jobs:
           set -euo pipefail
 
           ARCHIVE="$RUNNER_TEMP/main-website.tar.gz"
-          TAG="main-website-build"
+          TAG=""
           BASE="$RUNNER_TEMP/compiled-website"
 
           test ! -e "$BASE"
@@ -157,6 +157,12 @@ jobs:
           cp "$BASE/build-revision.txt" dist/build-revision.txt
           cp "$BASE/build-source.sha256" dist/build-source.sha256
 
+          SOURCE_HASH=$(cat "$BASE/build-source.sha256")
+
+          [[ "$SOURCE_HASH" =~ ^[a-f0-9]{64}$ ]]
+
+          TAG="main-website-build-$SOURCE_HASH"
+
           tar -czf "$ARCHIVE" -C "$BASE" .
 
           test -s "$ARCHIVE"
@@ -165,23 +171,48 @@ jobs:
             awk '{print $1}' \
             > "$RUNNER_TEMP/main-website.sha256"
 
-          if ! gh release view "$TAG" \
+          if gh release view "$TAG" \
             --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
 
+            ASSETS=$(gh release view "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --json assets,isDraft)
+
+            if ! jq -e '
+              .isDraft == false and
+              any(.assets[]; .name == "main-website.tar.gz" and .size > 0) and
+              any(.assets[]; .name == "main-website.sha256" and .size > 0)
+            ' <<< "$ASSETS" >/dev/null; then
+              echo "Existing versioned release is incomplete."
+              exit 1
+            fi
+
+            echo "Matching compiled release already exists."
+
+          else
+
             gh release create "$TAG" \
+              "$ARCHIVE" \
+              "$RUNNER_TEMP/main-website.sha256" \
               --repo "$GITHUB_REPOSITORY" \
               --target "$(git rev-parse HEAD)" \
-              --title "Main Website Build Storage" \
-              --notes "Compiled static website used by the announcement synchronization workflow." \
+              --title "Main Website Build $SOURCE_HASH" \
+              --notes "Compiled static website for independent announcement synchronization." \
               --prerelease \
               --latest=false
+
           fi
 
-          gh release upload "$TAG" \
-            "$ARCHIVE" \
-            "$RUNNER_TEMP/main-website.sha256" \
+          gh release view "$TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --clobber
+            --json assets,isDraft |
+            jq -e '
+              .isDraft == false and
+              any(.assets[]; .name == "main-website.tar.gz" and .size > 0) and
+              any(.assets[]; .name == "main-website.sha256" and .size > 0)
+            ' >/dev/null
+
+          echo "Compiled release verified: $TAG"
 
           echo "Compiled website archive stored successfully."
 
