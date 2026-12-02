@@ -1,157 +1,30 @@
-
-# BEGIN GR STUDIOS PHASE 2 CREDENTIAL PROTECTION
-.env
-.env.*
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
 .env*
-*.env
-*.env.*
-!.env*.example
-!*.env.example
-All-Secrets.json
-all-secrets.json
-*secret*backup*.json
-*-adminsdk-*.json
-*firebase-admin*.json
-id_rsa
-id_dsa
-id_ecdsa
-id_ed25519
-*.secret
-*.secret.*
-*.secrets
+!.env.example
+
+# Private configuration and generated files
+.vite/
 *.pem
 *.key
-*.p12
 *.pfx
-*.jks
-*.keystore
+*.p12
+google-services.json
+firebase-applet-config.json
+firebase-adminsdk*.json
 *service-account*.json
 *service_account*.json
-*serviceAccount*.json
-*credentials*.json
-oauth-installed-client.json
-r2-buckets.json
-stripe-config.json
-local.properties
-secrets.properties
-key.properties
-GR-Secret-Backup/
-secret-backups/
-secret-backup/
-secrets/
-node_modules/
-dist/
-build/
-.gradle/
-.kotlin/
-.andriod/
-*.apk
-*.aab
-*.log
-*.bak*
-*.backup*
-*.before-*
-*.zip
-*.7z
-*.tar
-*.tar.gz
-# END GR STUDIOS PHASE 2 CREDENTIAL PROTECTION
-
-# Public repository boundary
-server.ts
-server.mjs
-server.js
-server.cjs
-src/server/
-**/firebaseAdmin.*
-infrastructure/
-**/cloudflare-worker/
-**/wrangler.*
-**/*.map
-
-# ============================================================
-# GR Studios AI LLC
-# Local Development and Production Deployment Exclusions
-# ============================================================
-
-# Local-only files
-_local-only/
-_unassigned/
-.local/
-.local-only/
-backups/
-archives/
-credentials/
-
-# Environment variables and confidential configurations
-.env
-.env.*
-!.env.example
-!.env.template
-
-# Private credentials
-*.pem
-*.key
-*.p12
-*.pfx
-*.keystore
-*.jks
-*service-account*.json
-*serviceAccount*.json
-*credentials*.json
-local.properties
-
-# Dependencies and package caches
-node_modules/
-.npm/
-.npm-cache/
-.pnpm-store/
-.yarn/cache/
-
-# Generated production output
-dist/
-build/
-out/
-.output/
-.vite/
-.cache/
-coverage/
-
-# Temporary deployment directories
-.deploy/
-.deployment/
-.deploy-temp/
-gh-pages/
-website-deployment/
-
-# Local development settings
-.vscode/
-.idea/
-*.user
-*.suo
-
-# Temporary files and logs
-*.log
-*.tmp
-*.temp
-*.bak
-*.old
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# Operating system files
-.DS_Store
-Thumbs.db
-Desktop.ini
-
-# ============================================================
-# Production website files are published separately from the
-# local development environment to the website branch.
-# ============================================================
-
-
-# Website is published independently
-/website/
-
-/websites/
+google-credentials.json
+google-service-account.json
+application_default_credentials.json
+firebase.admin.json
+firebase.main.json
+firebase.store.json
+firebase.music.json
+firebase.legal.json
+firebase.docs.json
+firebase.app-store.json
