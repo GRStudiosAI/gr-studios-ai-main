@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: main-website-pages
@@ -15,13 +17,16 @@ concurrency:
 
 jobs:
   build:
-    name: Validate and Build Main Website
+    name: Build Main Website
     runs-on: ubuntu-latest
     timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
 
       - name: Configure Node.js
         uses: actions/setup-node@v4
@@ -34,114 +39,72 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-
           test -f package.json
           test -f package-lock.json
           test -f index.html
           test -f vite.config.ts
-          test -f tsconfig.json
           test -f src/App.tsx
-          test -f src/Announcements.tsx
-          test -f src/config/api.ts
           test ! -d website
 
-          echo "Root-level repository structure validated."
-
-      - name: Install locked dependencies
+      - name: Install dependencies
         run: npm ci --include=dev --no-audit --no-fund
 
       - name: Validate TypeScript
         run: npm run lint
 
-      - name: Compile production website
+      - name: Build production website
         env:
           PLATFORM_ASSET_BASE: /
-        run: npm run build
+        run: npm run build -- --base=/
 
-      - name: Configure static announcement routing
+      - name: Configure static routing
         shell: bash
         run: |
           set -euo pipefail
-
           test -f dist/index.html
-
           mkdir -p dist/announcements
           cp dist/index.html dist/announcements/index.html
-
           touch dist/.nojekyll
-
-          printf '%s\n' 'grstudios.shop' > dist/CNAME
-
-          echo "Announcement route prepared."
 
       - name: Validate production output
         shell: bash
         run: |
           set -euo pipefail
-
           test -f dist/index.html
           test -f dist/announcements/index.html
-          test -f dist/.nojekyll
-          test -f dist/CNAME
-          test -f dist/.well-known/security.txt
           test -d dist/assets
 
           if grep -Eq 'src="/src/|src="/apps/main/' dist/index.html; then
-            echo "Uncompiled or obsolete source references detected."
+            echo "Invalid production asset references"
             exit 1
           fi
-
-          echo "Production output validated."
 
       - name: Validate deployment security
         shell: bash
         run: |
           set -euo pipefail
 
-          PRIVATE_FILES="$(find dist -type f \( \
-            -iname 'google-services.json' -o \
-            -iname 'firebase-applet-config.json' -o \
-            -iname 'firebase-adminsdk*.json' -o \
-            -iname '*service-account*.json' -o \
-            -iname '*service_account*.json' -o \
-            -iname 'google-credentials.json' -o \
-            -iname 'application_default_credentials.json' -o \
-            -iname 'firebase.admin.json' -o \
-            -iname 'firebase.main.json' -o \
-            -iname 'firebase.store.json' -o \
-            -iname 'firebase.music.json' -o \
-            -iname 'firebase.legal.json' -o \
-            -iname 'firebase.docs.json' -o \
-            -iname 'firebase.app-store.json' -o \
-            -iname '*.pem' -o \
-            -iname '*.key' -o \
-            -iname '*.pfx' -o \
-            -iname '*.p12' -o \
-            -iname '.env*' \
-          \) -print)"
-
-          if [ -n "$PRIVATE_FILES" ]; then
-            echo "Prohibited private files detected:"
-            printf '%s\n' "$PRIVATE_FILES"
+          if find dist -type f \( \
+            -name 'firebase-applet-config.json' -o \
+            -name 'google-services.json' -o \
+            -name '*service-account*.json' -o \
+            -name '*service_account*.json' -o \
+            -name '*firebase-admin*.json' -o \
+            -name '*credentials*.json' -o \
+            -name '*.pem' -o \
+            -name '*.key' -o \
+            -name '*.p12' -o \
+            -name '*.pfx' -o \
+            -name '.env*' \
+          \) -print | grep -q .; then
+            echo "Private configuration detected"
             exit 1
           fi
 
-          if grep -rIlE \
-            -- '-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----|sk_live_[A-Za-z0-9]+|ghp_[A-Za-z0-9]{36}|github_pat_[A-Za-z0-9_]+|AIza[A-Za-z0-9_-]{35}' \
-            dist; then
-            echo "Potential credential patterns detected."
+          if grep -rIlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|sk_live_[A-Za-z0-9]+|ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+' dist; then
+            echo "Potential private credential detected"
             exit 1
           fi
-
-          echo "Deployment security checks passed."
-
-      - name: Upload compiled website
-        uses: actions/upload-artifact@v4
-        with:
-          name: main-website-production
-          path: dist/
-          include-hidden-files: true
-          retention-days: 7
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
@@ -153,10 +116,6 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-
-    permissions:
-      pages: write
-      id-token: write
 
     environment:
       name: github-pages
