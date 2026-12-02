@@ -131,3 +131,89 @@
 .studio-post-link { display: flex; width: fit-content; margin-top: .9rem; font-size: .9rem; }
 nav a[aria-current="page"] { color: #d8b4fe; }
 .studio-post-image { display: block; width: 100%; height: auto; max-height: 42rem; object-fit: contain; background: #0c0a16; margin-top: 1rem; border-radius: .75rem; }
+
+/* Static Wiki announcement content */
+.announcement-markdown {
+  white-space: normal;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.announcement-markdown > * + * {
+  margin-top: 1rem;
+}
+
+.announcement-markdown h1,
+.announcement-markdown h2,
+.announcement-markdown h3,
+.announcement-markdown h4 {
+  font-weight: 800;
+  line-height: 1.3;
+}
+
+.announcement-markdown h1 { font-size: 1.65rem; }
+.announcement-markdown h2 { font-size: 1.4rem; }
+.announcement-markdown h3 { font-size: 1.2rem; }
+
+.announcement-markdown ul,
+.announcement-markdown ol {
+  padding-left: 1.5rem;
+}
+
+.announcement-markdown ul { list-style: disc; }
+.announcement-markdown ol { list-style: decimal; }
+
+.announcement-markdown li + li {
+  margin-top: .35rem;
+}
+
+.announcement-markdown a {
+  color: #b9f1ff;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.announcement-markdown blockquote {
+  border-left: 3px solid #8b5cf6;
+  padding-left: 1rem;
+  color: #cbd5e1;
+}
+
+.announcement-markdown pre {
+  overflow-x: auto;
+  max-width: 100%;
+  padding: 1rem;
+  border-radius: .65rem;
+  background: #0c0a16;
+}
+
+.announcement-markdown code {
+  font-family: ui-monospace, monospace;
+  font-size: .9em;
+}
+
+.announcement-markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.announcement-markdown th,
+.announcement-markdown td {
+  padding: .6rem;
+  border: 1px solid #423559;
+}
+
+.announcement-markdown hr {
+  border-color: #423559;
+}
+
+.announcement-markdown img {
+  max-width: 100%;
+  height: auto;
+}
+
+.announcement-markdown input[type="checkbox"] {
+  margin-right: .4rem;
+}

@@ -5,6 +5,9 @@ on:
     branches:
       - main
   workflow_dispatch:
+  gollum:
+  schedule:
+    - cron: '17,47 * * * *'
 
 permissions:
   contents: read
@@ -16,7 +19,66 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-revisions:
+    name: Check Publication Revisions
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    permissions:
+      contents: read
+
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+
+    steps:
+      - name: Compare publication revisions
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [[ "$GITHUB_EVENT_NAME" == "push" ||
+                "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "Explicit deployment requested."
+            exit 0
+          fi
+
+          REMOTE_WIKI=$(git ls-remote \
+            https://github.com/GRStudiosAI/gr-studios-ai-main.wiki.git \
+            refs/heads/master | cut -f1)
+
+          if [[ ! "$REMOTE_WIKI" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Unable to verify Wiki revision."
+            exit 1
+          fi
+
+          LIVE_WIKI=$(curl \
+            --fail --silent --show-error \
+            --connect-timeout 10 --max-time 20 \
+            -H "Cache-Control: no-cache" \
+            "https://grstudios.shop/announcements/wiki-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            || true)
+
+          LIVE_MAIN=$(curl \
+            --fail --silent --show-error \
+            --connect-timeout 10 --max-time 20 \
+            -H "Cache-Control: no-cache" \
+            "https://grstudios.shop/announcements/main-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            || true)
+
+          if [[ "$LIVE_WIKI" == "$REMOTE_WIKI" &&
+                "$LIVE_MAIN" == "$GITHUB_SHA" ]]; then
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+            echo "Published website and Wiki are current."
+          else
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            echo "Publication update required."
+          fi
+
   build:
+    needs: check-revisions
+    if: needs.check-revisions.outputs.should_build == 'true'
     name: Build Main Website
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -49,6 +111,36 @@ jobs:
       - name: Install dependencies
         run: npm ci --include=dev --no-audit --no-fund
 
+      - name: Retrieve announcement Wiki
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          WIKI_DIR="$RUNNER_TEMP/main-announcement-wiki"
+
+          test ! -e "$WIKI_DIR"
+
+          git clone \
+            --depth 1 \
+            --single-branch \
+            --branch master \
+            https://github.com/GRStudiosAI/gr-studios-ai-main.wiki.git \
+            "$WIKI_DIR"
+
+          test -f "$WIKI_DIR/Home.md"
+
+          echo "ANNOUNCEMENT_WIKI_DIR=$WIKI_DIR" >> "$GITHUB_ENV"
+
+          git -C "$WIKI_DIR" rev-parse HEAD
+
+      - name: Validate Wiki announcements
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node scripts/validate-announcements.mjs \
+            "$ANNOUNCEMENT_WIKI_DIR"
+
       - name: Validate TypeScript
         run: npm run lint
 
@@ -66,6 +158,27 @@ jobs:
           cp dist/index.html dist/announcements/index.html
           touch dist/.nojekyll
 
+      - name: Generate static announcements
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node scripts/publish-announcements.mjs \
+            "$ANNOUNCEMENT_WIKI_DIR" \
+            dist/announcements
+
+          git -C "$ANNOUNCEMENT_WIKI_DIR" rev-parse HEAD \
+            > dist/announcements/wiki-revision.txt
+
+          git rev-parse HEAD \
+            > dist/announcements/main-revision.txt
+
+          test -s dist/announcements/main-revision.txt
+
+          test -f dist/announcements/posts.json
+          test -d dist/announcements/images
+          test -s dist/announcements/wiki-revision.txt
+
       - name: Validate production output
         shell: bash
         run: |
@@ -73,6 +186,37 @@ jobs:
           test -f dist/index.html
           test -f dist/announcements/index.html
           test -d dist/assets
+          test -f dist/announcements/posts.json
+          test -d dist/announcements/images
+          test -s dist/announcements/wiki-revision.txt
+          test -s dist/announcements/main-revision.txt
+
+          node --input-type=module -e '
+            import fs from "node:fs";
+
+            const posts = JSON.parse(
+              fs.readFileSync(
+                "dist/announcements/posts.json",
+                "utf8"
+              )
+            );
+
+            if (!Array.isArray(posts)) {
+              throw new Error("Invalid announcement feed");
+            }
+
+            if (!posts.every(post =>
+              post.status === "published" &&
+              post.bodyFormat === "markdown"
+            )) {
+              throw new Error("Invalid published announcement");
+            }
+
+            console.log(
+              "Published announcement output validated:",
+              posts.length
+            );
+          '
 
           if grep -Eq 'src="/src/|src="/apps/main/' dist/index.html; then
             echo "Invalid production asset references"

@@ -1,17 +1,19 @@
-import { GR_API_BASE } from './config/api';
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, Pin } from 'lucide-react';
+import ReactMarkdown, { defaultUrlTransform } from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import studioMark from './studio-mark.svg';
 
 type Post = {
   id: string;
   title: string;
   text: string;
+  bodyFormat: 'markdown';
   publishedAt: string;
-  updatedAt?: string;
+  updatedAt: string;
+  category: string;
   pinned: boolean;
-  hasImage?: boolean;
-  imageAlt?: string;
+  status: 'published';
 };
 
 const dateFormat = new Intl.DateTimeFormat('en-US', {
@@ -19,31 +21,142 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/Chicago',
 });
 
+function isPost(value: unknown): value is Post {
+  if (!value || typeof value !== 'object') return false;
+
+  const post = value as Record<string, unknown>;
+
+  return (
+    typeof post.id === 'string' &&
+    /^[A-Za-z0-9][A-Za-z0-9_-]{0,119}$/.test(post.id) &&
+    typeof post.title === 'string' &&
+    post.title.trim().length > 0 &&
+    typeof post.text === 'string' &&
+    post.text.trim().length > 0 &&
+    typeof post.category === 'string' &&
+    typeof post.pinned === 'boolean' &&
+    typeof post.publishedAt === 'string' &&
+    Number.isFinite(Date.parse(post.publishedAt)) &&
+    typeof post.updatedAt === 'string' &&
+    Number.isFinite(Date.parse(post.updatedAt)) &&
+    Date.parse(post.updatedAt) >= Date.parse(post.publishedAt) &&
+    post.bodyFormat === 'markdown' &&
+    post.status === 'published'
+  );
+}
+
+function safeMarkdownUrl(url: string, key: string): string {
+  const sanitized = defaultUrlTransform(url);
+
+  if (!sanitized) return '';
+
+  try {
+    const parsed = new URL(sanitized, window.location.origin);
+
+    if (parsed.username || parsed.password) return '';
+
+    if (key === 'src') {
+      if (
+        parsed.origin !== window.location.origin ||
+        !parsed.pathname.startsWith('/announcements/images/') ||
+        !/\.(png|jpe?g|webp|gif|avif)$/i.test(parsed.pathname)
+      ) {
+        return '';
+      }
+
+      return parsed.pathname;
+    }
+
+    if (
+      parsed.protocol !== 'https:' &&
+      parsed.origin !== window.location.origin
+    ) {
+      return '';
+    }
+
+    return sanitized;
+  } catch {
+    return '';
+  }
+}
+
 function PostCard({ post, href }: { post: Post; href?: string }) {
-  const excerpt = href && post.text.length > 650 ? post.text.slice(0, 650).trimEnd() + '…' : post.text;
+  const excerpt = post.text.length > 650
+    ? post.text.slice(0, 650).trimEnd() + '…'
+    : post.text;
+
   return (
     <article className="studio-post">
-      {post.pinned && <div className="studio-post-pin"><Pin size={15} aria-hidden="true" /> Pinned</div>}
+      {post.pinned && (
+        <div className="studio-post-pin">
+          <Pin size={15} aria-hidden="true" /> Pinned
+        </div>
+      )}
+
       <header className="studio-post-author">
         <img src={studioMark} width="46" height="46" alt="" />
+
         <div>
-          <strong>GR Studios AI</strong>
+          <strong>GR Studios AI LLC</strong>
+
           <div className="studio-post-meta">
-            <time dateTime={post.publishedAt}>{dateFormat.format(new Date(post.publishedAt))}</time>
-            {post.updatedAt && <span> · Edited</span>}
+            <time dateTime={post.publishedAt}>
+              {dateFormat.format(new Date(post.publishedAt))}
+            </time>
+
+            {Date.parse(post.updatedAt) > Date.parse(post.publishedAt) && (
+              <span> · Edited</span>
+            )}
+
+            <span> · {post.category}</span>
           </div>
         </div>
       </header>
-      {href ? <h2><a href={href}>{post.title}</a></h2> : <h1>{post.title}</h1>}
-      <p className="announcement-body">{excerpt}</p>
-      {post.hasImage && <img
-        className="studio-post-image"
-        src={(GR_API_BASE + '/main/api/studio-announcements/') + encodeURIComponent(post.id) + '/image' + (post.updatedAt ? '?v=' + encodeURIComponent(post.updatedAt) : '')}
-        alt={post.imageAlt || ''}
-        loading={href ? 'lazy' : 'eager'}
-        decoding="async"
-      />}
-      {href && <a className="announcement-link studio-post-link" href={href}>Open post <ArrowUpRight size={16} aria-hidden="true" /></a>}
+
+      {href
+        ? <h2><a href={href}>{post.title}</a></h2>
+        : <h1>{post.title}</h1>
+      }
+
+      <div className="announcement-body announcement-markdown">
+        <ReactMarkdown
+          skipHtml
+          remarkPlugins={[remarkGfm]}
+          urlTransform={safeMarkdownUrl}
+          components={{
+            img: ({ src, alt }) => src ? (
+              <img
+                className="studio-post-image"
+                src={src}
+                alt={alt || ''}
+                loading={href ? 'lazy' : 'eager'}
+                decoding="async"
+              />
+            ) : null,
+            a: ({ href: link, children }) => link ? (
+              <a href={link} rel="noopener noreferrer">
+                {children}
+              </a>
+            ) : <span>{children}</span>,
+            input: ({ checked }) => (
+              <input
+                type="checkbox"
+                checked={Boolean(checked)}
+                disabled
+                readOnly
+              />
+            ),
+          }}
+        >
+          {href ? excerpt : post.text}
+        </ReactMarkdown>
+      </div>
+
+      {href && (
+        <a className="announcement-link studio-post-link" href={href}>
+          Open post <ArrowUpRight size={16} aria-hidden="true" />
+        </a>
+      )}
     </article>
   );
 }
@@ -51,8 +164,11 @@ function PostCard({ post, href }: { post: Post; href?: string }) {
 export default function Announcements({ basePath }: { basePath: string }) {
   const [posts, setPosts] = useState<Post[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+
   const selection = new URLSearchParams(window.location.search).get('post');
-  const selected = selection ? posts[0] : undefined;
+  const selected = selection
+    ? posts.find(post => post.id === selection)
+    : undefined;
 
   useEffect(() => {
     let disposed = false;
@@ -70,51 +186,41 @@ export default function Announcements({ basePath }: { basePath: string }) {
       );
 
       try {
-        const endpoint =
-          GR_API_BASE + '/main/api/studio-announcements' +
-          (selection ? '/' + encodeURIComponent(selection) : '');
-
-        const response = await fetch(endpoint, {
+        const response = await fetch('/announcements/posts.json', {
           method: 'GET',
           signal: controller.signal,
-          cache: 'no-store',
+          cache: 'no-cache',
           credentials: 'omit',
+          redirect: 'error',
           headers: {
             Accept: 'application/json',
           },
         });
 
-        if (disposed) return;
-
-        if (selection && response.status === 404) {
-          setPosts([]);
-          setState('ready');
-          return;
-        }
-
         if (!response.ok) {
           throw new Error('Announcement feed unavailable');
         }
 
-        const data = await response.json();
+        const data: unknown = await response.json();
+
+        if (!Array.isArray(data) || !data.every(isPost)) {
+          throw new Error('Invalid announcement feed');
+        }
+
+        const ids = new Set(
+          data.map(post => post.id.toLowerCase())
+        );
+
+        if (ids.size !== data.length) {
+          throw new Error('Duplicate announcement identifiers');
+        }
 
         if (disposed) return;
 
-        if (
-          selection
-            ? !data || typeof data !== 'object' ||
-              Array.isArray(data) || data.id !== selection
-            : !Array.isArray(data)
-        ) {
-          throw new Error('Invalid announcement response');
-        }
-
-        setPosts(selection ? [data] : data);
+        setPosts(data);
         setState('ready');
       } catch {
-        if (!disposed) {
-          setState('error');
-        }
+        if (!disposed) setState('error');
       } finally {
         window.clearTimeout(timeout);
 
@@ -130,50 +236,46 @@ export default function Announcements({ basePath }: { basePath: string }) {
       }
     }
 
-    setPosts([]);
-    setState('loading');
-
     void loadPosts();
 
     const interval = window.setInterval(
       refreshVisiblePosts,
-      30000
+      60000
     );
 
     window.addEventListener('focus', refreshVisiblePosts);
-    document.addEventListener(
-      'visibilitychange',
-      refreshVisiblePosts
-    );
+    document.addEventListener('visibilitychange', refreshVisiblePosts);
 
     return () => {
       disposed = true;
       activeRequest?.abort();
       window.clearInterval(interval);
 
-      window.removeEventListener(
-        'focus',
-        refreshVisiblePosts
-      );
-
-      document.removeEventListener(
-        'visibilitychange',
-        refreshVisiblePosts
-      );
+      window.removeEventListener('focus', refreshVisiblePosts);
+      document.removeEventListener('visibilitychange', refreshVisiblePosts);
     };
-  }, [selection]);
+  }, []);
 
   useEffect(() => {
-    document.title = (selected?.title || 'Announcements') + ' | GR Studios AI';
+    document.title =
+      (selected?.title || 'Announcements') +
+      ' | GR Studios AI LLC';
   }, [selected?.title]);
 
   return (
     <main className="announcement-page">
       {selection ? (
         <>
-          <a className="announcement-link mb-5" href={basePath}><ArrowLeft size={18} aria-hidden="true" /> All announcements</a>
+          <a className="announcement-link mb-5" href={basePath}>
+            <ArrowLeft size={18} aria-hidden="true" />
+            All announcements
+          </a>
+
           {selected && <PostCard post={selected} />}
-          {state === 'ready' && !selected && <p role="status">This announcement is unavailable.</p>}
+
+          {state === 'ready' && !selected && (
+            <p role="status">This announcement is unavailable.</p>
+          )}
         </>
       ) : (
         <>
@@ -181,18 +283,42 @@ export default function Announcements({ basePath }: { basePath: string }) {
             <h1>Announcements</h1>
             <p>Studio news, project updates, and what’s coming next.</p>
           </header>
+
           <ul className="studio-feed" aria-busy={state === 'loading'}>
             {posts.map(post => (
               <li key={post.id}>
-                <PostCard post={post} href={basePath + (basePath.includes('?') ? '&post=' : '?post=') + encodeURIComponent(post.id)} />
+                <PostCard
+                  post={post}
+                  href={
+                    basePath +
+                    (basePath.includes('?') ? '&post=' : '?post=') +
+                    encodeURIComponent(post.id)
+                  }
+                />
               </li>
             ))}
           </ul>
-          {state === 'ready' && !posts.length && <p className="studio-feed-state">No announcements have been posted yet.</p>}
+
+          {state === 'ready' && !posts.length && (
+            <p className="studio-feed-state">
+              No announcements have been posted yet.
+            </p>
+          )}
         </>
       )}
-      {state === 'loading' && <p className="studio-feed-state" role="status">Fetching announcements…</p>}
-      {state === 'error' && <p className="studio-feed-state" role="status">Announcements are temporarily unavailable. Please try again in a moment.</p>}
+
+      {state === 'loading' && (
+        <p className="studio-feed-state" role="status">
+          Fetching announcements…
+        </p>
+      )}
+
+      {state === 'error' && (
+        <p className="studio-feed-state" role="status">
+          Announcements are temporarily unavailable.
+          Please try again in a moment.
+        </p>
+      )}
     </main>
   );
 }
