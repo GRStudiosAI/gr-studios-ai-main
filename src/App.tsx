@@ -177,7 +177,7 @@ export default function App() {
   const toggleMenu = () => setIsMenuOpen(!isMenuOpen);
 
   return (
-    <div className="min-h-screen font-['DM_Sans']">
+    <div className="min-h-screen flex flex-col font-['DM_Sans']">
       {/* Background Layers */}
       <div className="fixed inset-0 bg-dark-obsidian -z-50" />
       <div className="fixed inset-0 bg-[radial-gradient(circle_at_50%_0%,rgba(59,130,246,0.05),transparent_50%)] -z-40" />
@@ -539,60 +539,60 @@ export default function App() {
       </main>}
 
       {/* Footer */}
-      <footer className="py-24 border-t border-white/5 relative overflow-hidden">
+      <footer className="mt-auto shrink-0 py-10 md:py-12 border-t border-white/10 relative overflow-hidden">
         <div className="max-w-7xl mx-auto px-6 relative z-10">
-          <div className="flex flex-col lg:flex-row justify-between gap-24 mb-24">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-8 lg:gap-12 mb-8">
             <div className="max-w-md">
-              <div className="flex items-center gap-4 mb-8">
+              <div className="flex items-center gap-3 mb-4">
                 <img src={studioMark} alt="" width="48" height="48" />
-                <span className="text-3xl font-black tracking-tight font-['Plus_Jakarta_Sans']">GR Studios AI</span>
+                <span className="text-xl sm:text-2xl font-black tracking-tight font-['Plus_Jakarta_Sans']">GR Studios AI LLC</span>
               </div>
-              <p className="text-slate-500 text-lg leading-relaxed mb-10 font-light italic">
+              <p className="text-slate-300 text-sm sm:text-base leading-relaxed mb-5 italic">
                 “Where Imagination Meets Intelligence.”
               </p>
-              <div className="flex gap-6">
-                <div className="text-[10px] font-bold text-slate-700 uppercase tracking-[0.2em]">
+              <div className="flex flex-wrap gap-x-5 gap-y-2">
+                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   Est. 2024
                 </div>
-                <div className="text-[10px] font-bold text-slate-700 uppercase tracking-[0.2em]">
+                <div className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                   All Systems Verified
                 </div>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-16 lg:gap-24">
-              <div className="space-y-6">
+            <div className="grid grid-cols-2 gap-6 sm:gap-10">
+              <div className="space-y-4 min-w-0">
                 <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">Company</h4>
-                <div className="flex flex-col gap-4">
+                <div className="flex flex-col gap-2">
                   {NAVIGATION.map(({ label, href }) => (
-                    <a key={href} href={href} className="text-slate-500 hover:text-brand-blue transition-colors text-sm">{label}</a>
+                    <a key={href} href={href} className="text-slate-300 hover:text-white transition-colors text-sm py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue">{label}</a>
                   ))}
                 </div>
               </div>
 
-              <div className="space-y-6">
+              <div className="space-y-4 min-w-0">
                 <h4 className="text-xs font-black uppercase tracking-[0.2em] text-white">Network</h4>
-                <div className="flex flex-col gap-4">
-                  <a href="https://music.grstudios.shop/" className="text-slate-500 hover:text-brand-blue transition-colors text-sm">Music</a>
-                  <a href="https://store.grstudios.shop/" className="text-slate-500 hover:text-brand-blue transition-colors text-sm">Store</a>
-                  <a href="https://legal.grstudios.shop/" className="text-slate-500 hover:text-brand-blue transition-colors text-sm">Legal</a>
+                <div className="flex flex-col gap-2">
+                  <a href="https://music.grstudios.shop/" className="text-slate-300 hover:text-white transition-colors text-sm py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue">Music</a>
+                  <a href="https://store.grstudios.shop/" className="text-slate-300 hover:text-white transition-colors text-sm py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue">Store</a>
+                  <a href="https://legal.grstudios.shop/" className="text-slate-300 hover:text-white transition-colors text-sm py-1 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-blue">Legal</a>
                 </div>
               </div>
             </div>
           </div>
 
-          <div className="pt-12 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-8">
-            <div className="text-xs text-slate-600 font-medium">
+          <div className="pt-6 border-t border-white/10 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="text-xs text-slate-300 font-medium leading-relaxed">
               &copy; {new Date().getFullYear()} GR Studios AI LLC. All rights reserved.
             </div>
-            <p className="text-[10px] text-slate-700 max-w-sm text-center md:text-right leading-relaxed uppercase tracking-widest font-black">
+            <p className="text-xs text-slate-400 max-w-md text-left md:text-right leading-relaxed">
               Certain divisions operate under regional availability. All intellectual property protected under GR Studios AI LLC.
             </p>
           </div>
         </div>
 
         {/* Background Decorative */}
-        <div className="absolute bottom-0 left-0 w-full h-[300px] bg-gradient-to-t from-brand-blue/5 to-transparent pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-full h-[120px] bg-gradient-to-t from-brand-blue/5 to-transparent pointer-events-none" />
       </footer>
     </div>
   );

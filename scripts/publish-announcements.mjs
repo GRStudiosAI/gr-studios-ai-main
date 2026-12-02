@@ -11,7 +11,8 @@ import {
 } from "./sync-announcement-images.mjs";
 
 import {
-    validateMarkdown
+    validateMarkdown,
+    readOfficialAnnouncement
 } from "./validate-announcements.mjs";
 
 export function selectPublicationImages(posts, assets) {
@@ -40,8 +41,10 @@ export function preparePublication(wikiDirectory) {
     const posts = generateAnnouncements(wikiDirectory);
     const assets = collectImages(wikiDirectory);
 
+    const official = readOfficialAnnouncement(wikiDirectory);
+
     const images = selectPublicationImages(
-        posts,
+        [...posts, official],
         assets
     );
 

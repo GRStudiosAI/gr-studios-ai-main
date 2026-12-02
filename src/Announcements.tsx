@@ -163,6 +163,7 @@ function PostCard({ post, href }: { post: Post; href?: string }) {
 
 export default function Announcements({ basePath }: { basePath: string }) {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [officialContent, setOfficialContent] = useState('');
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   const selection = new URLSearchParams(window.location.search).get('post');
@@ -201,6 +202,32 @@ export default function Announcements({ basePath }: { basePath: string }) {
           throw new Error('Announcement feed unavailable');
         }
 
+        const officialResponse = await fetch(
+          '/announcements/official.json',
+          {
+            signal: controller.signal,
+            cache: 'no-cache',
+            credentials: 'omit',
+            redirect: 'error',
+            headers: { Accept: 'application/json' },
+          }
+        );
+
+        if (!officialResponse.ok) {
+          throw new Error('Official announcement page unavailable');
+        }
+
+        const official = await officialResponse.json();
+
+        if (
+          !official ||
+          typeof official.content !== 'string' ||
+          !official.content.trim() ||
+          official.content.length > 100000
+        ) {
+          throw new Error('Invalid official announcement content');
+        }
+
         const data: unknown = await response.json();
 
         if (!Array.isArray(data) || !data.every(isPost)) {
@@ -217,6 +244,7 @@ export default function Announcements({ basePath }: { basePath: string }) {
 
         if (disposed) return;
 
+        setOfficialContent(official.content);
         setPosts(data);
         setState('ready');
       } catch {
@@ -280,9 +308,40 @@ export default function Announcements({ basePath }: { basePath: string }) {
       ) : (
         <>
           <header className="studio-feed-header">
-            <h1>Announcements</h1>
+            <h1>GR Studios AI LLC — Official Announcements</h1>
             <p>Studio news, project updates, and what’s coming next.</p>
           </header>
+
+          {officialContent && (
+            <section
+              className="announcement-body announcement-markdown"
+              aria-label="Official announcements"
+            >
+              <ReactMarkdown
+                skipHtml
+                remarkPlugins={[remarkGfm]}
+                urlTransform={safeMarkdownUrl}
+                components={{
+                  img: () => null,
+                  a: ({ href, children }) => href ? (
+                    <a href={href} rel="noopener noreferrer">
+                      {children}
+                    </a>
+                  ) : <span>{children}</span>,
+                  input: ({ checked }) => (
+                    <input
+                      type="checkbox"
+                      checked={Boolean(checked)}
+                      disabled
+                      readOnly
+                    />
+                  ),
+                }}
+              >
+                {officialContent}
+              </ReactMarkdown>
+            </section>
+          )}
 
           <ul className="studio-feed" aria-busy={state === 'loading'}>
             {posts.map(post => (
@@ -299,7 +358,7 @@ export default function Announcements({ basePath }: { basePath: string }) {
             ))}
           </ul>
 
-          {state === 'ready' && !posts.length && (
+          {state === 'ready' && !posts.length && !officialContent && (
             <p className="studio-feed-state">
               No announcements have been posted yet.
             </p>

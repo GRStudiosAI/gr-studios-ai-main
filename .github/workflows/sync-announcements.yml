@@ -1,0 +1,576 @@
+name: Synchronize Wiki Announcements
+
+on:
+  gollum:
+  workflow_dispatch:
+  schedule:
+    - cron: '17,47 * * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: main-website-pages
+  cancel-in-progress: false
+
+jobs:
+  synchronize:
+    name: Synchronize Wiki Announcements
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    outputs:
+      publish: ${{ steps.publication.outputs.publish }}
+
+    permissions:
+      contents: write
+      pages: write
+      id-token: write
+
+    steps:
+      - name: Checkout Main repository
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          fetch-depth: 1
+          persist-credentials: true
+
+      - name: Check Wiki revision
+        id: revision
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          REMOTE=$(git ls-remote \
+            https://github.com/GRStudiosAI/gr-studios-ai-main.wiki.git \
+            refs/heads/master | cut -f1)
+
+          if [[ ! "$REMOTE" =~ ^[a-f0-9]{40}$ ]]; then
+            echo "Unable to verify Wiki revision."
+            exit 1
+          fi
+
+          CURRENT=$(cat public/announcements/wiki-revision.txt 2>/dev/null || true)
+
+          if [[ "$REMOTE" == "$CURRENT" ]] &&
+             [[ -s public/announcements/official.json ]] &&
+             [[ -s public/announcements/posts.json ]] &&
+             [[ -d public/announcements/images ]] &&
+             [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Wiki content already synchronized."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            echo "Wiki synchronization required."
+          fi
+
+      - name: Configure Node.js
+        if: steps.revision.outputs.changed == 'true'
+        uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install validation dependencies
+        if: steps.revision.outputs.changed == 'true'
+        run: npm ci --include=dev --no-audit --no-fund
+
+      - name: Retrieve official Wiki
+        if: steps.revision.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          WIKI="$RUNNER_TEMP/main-announcement-wiki"
+
+          test ! -e "$WIKI"
+
+          git clone \
+            --depth 1 \
+            --single-branch \
+            --branch master \
+            https://github.com/GRStudiosAI/gr-studios-ai-main.wiki.git \
+            "$WIKI"
+
+          test -f "$WIKI/GR-Studios-AI-LLC-—-Official-Announcements.md"
+
+          echo "ANNOUNCEMENT_WIKI_DIR=$WIKI" >> "$GITHUB_ENV"
+
+      - name: Validate Wiki announcements
+        if: steps.revision.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          node scripts/validate-announcements.mjs \
+            "$ANNOUNCEMENT_WIKI_DIR"
+
+      - name: Generate announcement publication
+        if: steps.revision.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="$RUNNER_TEMP/announcement-publication"
+
+          test ! -e "$OUTPUT"
+
+          node scripts/publish-announcements.mjs \
+            "$ANNOUNCEMENT_WIKI_DIR" \
+            "$OUTPUT"
+
+          git -C "$ANNOUNCEMENT_WIKI_DIR" rev-parse HEAD \
+            > "$OUTPUT/wiki-revision.txt"
+
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+
+            const filename =
+              "GR-Studios-AI-LLC-\u2014-Official-Announcements.md";
+
+            const source = path.join(
+              process.env.ANNOUNCEMENT_WIKI_DIR,
+              filename
+            );
+
+            const info = fs.lstatSync(source);
+
+            if (!info.isFile() || info.isSymbolicLink()) {
+              throw new Error("Invalid official Wiki page");
+            }
+
+            if (info.size > 512000) {
+              throw new Error("Official Wiki page too large");
+            }
+
+            const content = fs.readFileSync(source, "utf8")
+              .replace(/^\uFEFF/, "")
+              .trim();
+
+            if (!content || content.length > 100000) {
+              throw new Error("Invalid official Wiki content");
+            }
+
+            const output = path.join(
+              process.env.RUNNER_TEMP,
+              "announcement-publication",
+              "official.json"
+            );
+
+            fs.writeFileSync(
+              output,
+              JSON.stringify({ content }, null, 2) + "\n",
+              { encoding: "utf8", flag: "wx" }
+            );
+
+            console.log("Official Wiki content generated");
+          '
+
+          test -s "$OUTPUT/official.json"
+          test -s "$OUTPUT/posts.json"
+          test -s "$OUTPUT/wiki-revision.txt"
+          test -d "$OUTPUT/images"
+          test ! -e "$OUTPUT/main-revision.txt"
+
+      - name: Validate generated publication
+        if: steps.revision.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          OUTPUT="$RUNNER_TEMP/announcement-publication"
+
+          if find "$OUTPUT" -type l -print -quit | grep -q .; then
+            echo "Unsafe symbolic link detected."
+            exit 1
+          fi
+
+          if grep -rIlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|sk_live_[A-Za-z0-9]+|ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+' "$OUTPUT"; then
+            echo "Potential private credential detected."
+            exit 1
+          fi
+
+          node --input-type=module -e '
+            import fs from "node:fs";
+            import path from "node:path";
+
+            const root = path.join(
+              process.env.RUNNER_TEMP,
+              "announcement-publication"
+            );
+
+            const posts = JSON.parse(
+              fs.readFileSync(path.join(root, "posts.json"), "utf8")
+            );
+
+            const official = JSON.parse(
+              fs.readFileSync(path.join(root, "official.json"), "utf8")
+            );
+
+            if (!Array.isArray(posts)) {
+              throw new Error("Invalid announcement feed");
+            }
+
+            if (!posts.every(post =>
+              post.status === "published" &&
+              post.bodyFormat === "markdown"
+            )) {
+              throw new Error("Invalid published announcement");
+            }
+
+            if (typeof official.content !== "string" ||
+                !official.content.trim()) {
+              throw new Error("Invalid official content");
+            }
+
+            console.log("Generated publication validated");
+          '
+
+      - name: Synchronize Main repository directory
+        if: steps.revision.outputs.changed == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SOURCE="$RUNNER_TEMP/announcement-publication"
+          TARGET="public/announcements"
+
+          BASE=$(git rev-parse HEAD)
+
+          if [[ -L public || -L "$TARGET" ]]; then
+            echo "Unsafe synchronization destination."
+            exit 1
+          fi
+
+          if [[ -d "$TARGET" ]] &&
+             find "$TARGET" -type l -print -quit | grep -q .; then
+            echo "Unsafe destination symbolic link."
+            exit 1
+          fi
+
+          mkdir -p "$TARGET"
+
+          rsync -a --delete "$SOURCE/" "$TARGET/"
+
+          touch "$TARGET/images/.gitkeep"
+
+          git add -A -- public/announcements/
+
+          if git diff --cached --quiet; then
+            echo "No repository changes required."
+            exit 0
+          fi
+
+          git diff --cached --check
+
+          git diff --cached --name-only -z |
+            node --input-type=module -e '
+              import fs from "node:fs";
+
+              const files = fs.readFileSync(0, "utf8")
+                .split("\0")
+                .filter(Boolean);
+
+              if (!files.every(file =>
+                file.startsWith("public/announcements/")
+              )) {
+                throw new Error("Unexpected staged files");
+              }
+            '
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git commit -m "Synchronize Wiki announcements"
+
+          git fetch origin main
+
+          if [[ "$(git rev-parse origin/main)" != "$BASE" ]]; then
+            echo "Main changed during synchronization. Retry required."
+            exit 1
+          fi
+
+          git push origin HEAD:main
+
+          echo "Wiki announcements synchronized successfully."
+
+      - name: Check live announcement publication
+        id: publication
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          TARGET="public/announcements"
+
+          test -s "$TARGET/official.json"
+          test -s "$TARGET/posts.json"
+          test -s "$TARGET/wiki-revision.txt"
+
+          LOCAL=$(cat "$TARGET/wiki-revision.txt")
+
+          LIVE=$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --max-time 20 \
+            -H 'Cache-Control: no-cache' \
+            "https://grstudios.shop/announcements/wiki-revision.txt?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            2>/dev/null || true)
+
+          if ! gh release view main-website-build \
+            --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Compiled website archive is not available."
+            echo "Run the Main website deployment first."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          EXPECTED_SOURCE=$(git ls-tree -r HEAD |
+            awk -F '\t' '$2 !~ /^public\/announcements\//' |
+            sha256sum |
+            awk '{print $1}')
+
+          LIVE_SOURCE=$(curl \
+            --fail \
+            --silent \
+            --show-error \
+            --location \
+            --max-time 20 \
+            -H 'Cache-Control: no-cache' \
+            "https://grstudios.shop/build-source.sha256?check=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" \
+            2>/dev/null || true)
+
+          if [[ "$LOCAL" == "$LIVE" ]] &&
+             [[ "$EXPECTED_SOURCE" == "$LIVE_SOURCE" ]] &&
+             [[ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ]]; then
+            echo "Live announcements already synchronized."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Announcement deployment required."
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download compiled website
+        if: steps.publication.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+
+          STORAGE="$RUNNER_TEMP/compiled-download"
+
+          mkdir -p "$STORAGE"
+
+          gh release download main-website-build \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern main-website.tar.gz \
+            --pattern main-website.sha256 \
+            --dir "$STORAGE"
+
+          test -s "$STORAGE/main-website.tar.gz"
+          test -s "$STORAGE/main-website.sha256"
+
+          EXPECTED=$(cat "$STORAGE/main-website.sha256")
+          ACTUAL=$(sha256sum "$STORAGE/main-website.tar.gz" | awk '{print $1}')
+
+          [[ "$EXPECTED" =~ ^[a-f0-9]{64}$ ]]
+
+          if [[ "$EXPECTED" != "$ACTUAL" ]]; then
+            echo "Compiled website checksum mismatch."
+            exit 1
+          fi
+
+          echo "Compiled website checksum verified."
+
+      - name: Restore compiled website
+        if: steps.publication.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          python3 - <<'PY'
+          import os
+          import tarfile
+          from pathlib import Path
+
+          archive = Path(os.environ["RUNNER_TEMP"]) / "compiled-download/main-website.tar.gz"
+          target = Path(os.environ["RUNNER_TEMP"]) / "announcement-site"
+
+          target.mkdir(exist_ok=False)
+
+          with tarfile.open(archive, "r:gz") as bundle:
+              members = bundle.getmembers()
+
+              if len(members) > 20000:
+                  raise RuntimeError("Archive contains too many entries")
+
+              if sum(member.size for member in members) > 1073741824:
+                  raise RuntimeError("Archive exceeds extraction limit")
+
+              for member in members:
+                  if not (member.isfile() or member.isdir()):
+                      raise RuntimeError("Unsupported archive entry")
+
+                  destination = (target / member.name).resolve()
+
+                  if not destination.is_relative_to(target.resolve()):
+                      raise RuntimeError("Unsafe archive path")
+
+              bundle.extractall(target, filter="data")
+
+          print("Compiled website restored safely")
+          PY
+
+          SITE="$RUNNER_TEMP/announcement-site"
+
+          test -f "$SITE/index.html"
+          test -d "$SITE/assets"
+          test -f "$SITE/announcements/index.html"
+          test -s "$SITE/build-revision.txt"
+          test -s "$SITE/build-source.sha256"
+
+          ARCHIVE_SOURCE=$(cat "$SITE/build-source.sha256")
+
+          EXPECTED_SOURCE=$(git ls-tree -r HEAD |
+            awk -F '\t' '$2 !~ /^public\/announcements\//' |
+            sha256sum |
+            awk '{print $1}')
+
+          [[ "$ARCHIVE_SOURCE" =~ ^[a-f0-9]{64}$ ]]
+
+          if [[ "$ARCHIVE_SOURCE" != "$EXPECTED_SOURCE" ]]; then
+            echo "Compiled website archive is outdated."
+            echo "Run the Main website deployment workflow."
+            exit 1
+          fi
+
+          echo "Compiled website source fingerprint verified."
+
+      - name: Overlay synchronized announcements
+        if: steps.publication.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SITE="$RUNNER_TEMP/announcement-site"
+          SOURCE="public/announcements"
+
+          test -s "$SOURCE/official.json"
+          test -s "$SOURCE/posts.json"
+          test -s "$SOURCE/wiki-revision.txt"
+          test -d "$SOURCE/images"
+
+          rsync -a --delete \
+            --exclude='/index.html' \
+            "$SOURCE/" "$SITE/announcements/"
+
+          touch "$SITE/.nojekyll"
+
+          test -f "$SITE/announcements/index.html"
+          test -s "$SITE/announcements/official.json"
+          test -s "$SITE/announcements/posts.json"
+          test -s "$SITE/announcements/wiki-revision.txt"
+
+          echo "Announcement files updated without website compilation."
+
+      - name: Validate independent deployment
+        if: steps.publication.outputs.publish == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          SITE="$RUNNER_TEMP/announcement-site"
+
+          test -f "$SITE/index.html"
+          test -d "$SITE/assets"
+          test -f "$SITE/.nojekyll"
+
+          if find "$SITE" -type l -print -quit | grep -q .; then
+            echo "Unsafe symbolic link detected."
+            exit 1
+          fi
+
+          if find "$SITE" -type f \( \
+            -name 'firebase-applet-config.json' -o \
+            -name 'google-services.json' -o \
+            -name '*service-account*.json' -o \
+            -name '*service_account*.json' -o \
+            -name '*firebase-admin*.json' -o \
+            -name '*credentials*.json' -o \
+            -name '*.pem' -o \
+            -name '*.key' -o \
+            -name '*.p12' -o \
+            -name '*.pfx' -o \
+            -name '.env*' \
+          \) -print | grep -q .; then
+            echo "Private configuration detected."
+            exit 1
+          fi
+
+          if grep -rIlE -- '-----BEGIN ([A-Z]+ )?PRIVATE KEY-----|sk_live_[A-Za-z0-9]+|ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+' "$SITE"; then
+            echo "Potential private credential detected."
+            exit 1
+          fi
+
+          cmp public/announcements/official.json \
+            "$SITE/announcements/official.json"
+
+          cmp public/announcements/posts.json \
+            "$SITE/announcements/posts.json"
+
+          cmp public/announcements/wiki-revision.txt \
+            "$SITE/announcements/wiki-revision.txt"
+
+          git fetch origin main
+
+          CURRENT_SOURCE=$(git ls-tree -r origin/main |
+            awk -F '\t' '$2 !~ /^public\/announcements\//' |
+            sha256sum |
+            awk '{print $1}')
+
+          ARCHIVE_SOURCE=$(cat "$SITE/build-source.sha256")
+
+          if [[ "$CURRENT_SOURCE" != "$ARCHIVE_SOURCE" ]]; then
+            echo "Website source changed during synchronization."
+            echo "Publication stopped to protect the current website."
+            exit 1
+          fi
+
+          echo "Independent deployment validation passed."
+
+      - name: Configure GitHub Pages
+        if: steps.publication.outputs.publish == 'true'
+        uses: actions/configure-pages@v6
+
+      - name: Upload announcement deployment artifact
+        if: steps.publication.outputs.publish == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/announcement-site
+
+  deploy:
+    name: Publish Updated Announcements
+    needs: synchronize
+    if: needs.synchronize.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Deploy updated static website
+        id: deployment
+        uses: actions/deploy-pages@v5

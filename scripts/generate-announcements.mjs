@@ -168,8 +168,8 @@ export function generateAnnouncements(wikiDirectory) {
         throw new Error("Wiki directory is invalid");
     }
 
-    if (!fs.statSync(path.join(root, "Home.md")).isFile()) {
-        throw new Error("Wiki Home page is missing");
+    if (!fs.statSync(path.join(root, "GR-Studios-AI-LLC-—-Official-Announcements.md")).isFile()) {
+        throw new Error("Official Wiki announcements page is missing");
     }
 
     const entries = fs.readdirSync(root, {

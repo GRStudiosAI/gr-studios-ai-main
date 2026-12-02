@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import React from "react";
@@ -261,6 +262,36 @@ export function runSecurityTests() {
     );
 }
 
+export function readOfficialAnnouncement(wikiDirectory) {
+    const filename =
+        "GR-Studios-AI-LLC-\u2014-Official-Announcements.md";
+
+    const source = path.join(wikiDirectory, filename);
+    const info = fs.lstatSync(source);
+
+    if (!info.isFile() || info.isSymbolicLink()) {
+        throw new Error("Invalid official Wiki page");
+    }
+
+    if (info.size > 512000) {
+        throw new Error("Official Wiki page too large");
+    }
+
+    const text = fs.readFileSync(source, "utf8")
+        .replace(/^\uFEFF/, "")
+        .trim();
+
+    if (!text || text.length > 100000) {
+        throw new Error("Invalid official Wiki content");
+    }
+
+    return {
+        id: "official-announcements",
+        status: "published",
+        text
+    };
+}
+
 export function validatePublication(wikiDirectory) {
     const posts = generateAnnouncements(wikiDirectory);
     const assets = collectImages(wikiDirectory);
@@ -271,7 +302,9 @@ export function validatePublication(wikiDirectory) {
 
     const referenced = new Set();
 
-    for (const post of posts) {
+    const official = readOfficialAnnouncement(wikiDirectory);
+
+    for (const post of [...posts, official]) {
         const result = validateMarkdown(post, images);
 
         for (const name of result.referencedImages) {
