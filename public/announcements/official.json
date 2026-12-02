@@ -1,0 +1,3 @@
+{
+  "content": "Welcome to the centralized announcement management system for GR Studios AI LLC.\n\nThis Wiki manages official company announcements, project updates, service notices, and announcement archives.\n\n## Official Website\n\nhttps://grstudios.shop/\n\n## Announcement System\n\nAnnouncements will automatically synchronize with the official website through GitHub Actions and GitHub Pages without requiring a continuously running Node.js backend.\n\nCopyright © 2026 GR Studios AI LLC. All rights reserved."
+}
